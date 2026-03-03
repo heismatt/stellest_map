@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Stellest 2026 — US Media Investment Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;700&family=Space+Grotesk:wght@300;400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e1a;
+    --surface: #111827;
+    --border: rgba(255,255,255,0.08);
+    --accent: #00d4ff;
+    --gold: #f0b429;
+    --text: #e2e8f0;
+    --muted: #64748b;
+    --pin: #ff6b35;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    padding: 14px 24px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    flex-shrink: 0;
+    z-index: 1000;
+  }
+
+  .logo-text {
+    font-family: 'Space Grotesk', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+  .logo-text span { color: var(--accent); }
+
+  .header-stats {
+    display: flex;
+    gap: 32px;
+    margin-left: auto;
+  }
+
+  .stat {
+    text-align: right;
+  }
+  .stat-val {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--gold);
+    font-family: 'Space Grotesk', sans-serif;
+  }
+  .stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  #map-container {
+    flex: 1;
+    position: relative;
+  }
+
+  #map {
+    width: 100%;
+    height: 100%;
+    background: #0d1117;
+  }
+
+  /* Legend */
+  .legend {
+    position: absolute;
+    bottom: 32px;
+    left: 20px;
+    background: rgba(17,24,39,0.92);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    z-index: 1000;
+    min-width: 200px;
+  }
+
+  .legend-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 12px;
+    font-weight: 500;
+  }
+
+  .legend-scale {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text);
+  }
+
+  .legend-circle {
+    border-radius: 50%;
+    flex-shrink: 0;
+    opacity: 0.85;
+  }
+
+  .legend-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 10px 0;
+  }
+
+  .legend-pin-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  /* Tooltip popup override */
+  .leaflet-popup-content-wrapper {
+    background: rgba(17,24,39,0.97) !important;
+    border: 1px solid rgba(0,212,255,0.3) !important;
+    border-radius: 10px !important;
+    color: var(--text) !important;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5) !important;
+  }
+  .leaflet-popup-tip {
+    background: rgba(17,24,39,0.97) !important;
+  }
+  .leaflet-popup-content {
+    margin: 14px 18px !important;
+    font-family: 'DM Sans', sans-serif !important;
+    color: var(--text) !important;
+  }
+
+  .popup-market { font-weight: 700; font-size: 14px; margin-bottom: 8px; color: #fff; }
+  .popup-row { display: flex; justify-content: space-between; gap: 20px; font-size: 12px; color: #94a3b8; }
+  .popup-row span:last-child { color: var(--accent); font-weight: 600; }
+
+  /* Filter bar */
+  .filter-bar {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 1000;
+    display: flex;
+    gap: 8px;
+  }
+
+  .filter-btn {
+    padding: 7px 14px;
+    background: rgba(17,24,39,0.9);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    backdrop-filter: blur(8px);
+  }
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(0,212,255,0.08);
+  }
+  .filter-btn.pin-btn.active {
+    border-color: var(--pin);
+    color: var(--pin);
+    background: rgba(255,107,53,0.08);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-text">Stellest <span>2026</span></div>
+  <div style="font-size:12px; color:var(--muted); border-left: 1px solid var(--border); padding-left: 20px;">US Media Investment Map</div>
+  <div class="header-stats">
+    <div class="stat">
+      <div class="stat-val" id="total-inv">$0</div>
+      <div class="stat-label">Total Investment</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="total-mkts">0</div>
+      <div class="stat-label">Media Markets</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="total-locs">0</div>
+      <div class="stat-label">Total Locations</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="total-pins">0</div>
+      <div class="stat-label">PA-MA Cities</div>
+    </div>
+  </div>
+</header>
+
+<div id="map-container">
+  <div id="map"></div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" id="btn-heat" onclick="toggleHeat()">● Media Markets</button>
+    <button class="filter-btn pin-btn active" id="btn-pins" onclick="togglePins()">◆ PA-MA Cities</button>
+  </div>
+
+  <div class="legend">
+    <div class="legend-title">Investment Level</div>
+    <div class="legend-scale" id="legend-scale"></div>
+    <hr class="legend-divider">
+    <div class="legend-pin-row">
+      <svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1 13,13 7,10 1,13" fill="#ff6b35"/></svg>
+      <span style="font-size:12px; color: var(--text)">PA-MA City</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+const MEDIA_RAW = [{"market":"NEW YORK","count":284,"investment":1100919.84},{"market":"LOS ANGELES","count":221,"investment":856701.71},{"market":"CHICAGO","count":121,"investment":469053.88},{"market":"HOUSTON","count":104,"investment":403153.75},{"market":"DALLAS - FT. WORTH","count":103,"investment":399277.27},{"market":"SAN FRANCISCO - OAK - SAN JOSE","count":97,"investment":376018.40},{"market":"SEATTLE - TACOMA","count":77,"investment":298488.83},{"market":"BOSTON (MANCHESTER)","count":70,"investment":271353.48},{"market":"PHILADELPHIA","count":61,"investment":236465.18},{"market":"ATLANTA","count":58,"investment":224835.74},{"market":"MIAMI - FT. LAUDERDALE","count":53,"investment":205453.35},{"market":"SALT LAKE CITY","count":48,"investment":110913.84},{"market":"AUSTIN","count":42,"investment":97049.61},{"market":"COLUMBUS, OH","count":40,"investment":92428.20},{"market":"DENVER","count":39,"investment":90117.49},{"market":"INDIANAPOLIS","count":38,"investment":87806.79},{"market":"ORLANDO - DAYTONA BCH - MELBRN","count":38,"investment":147306.18},{"market":"SACRAMNTO - STKTN - MODESTO","count":37,"investment":143429.70},{"market":"DETROIT","count":35,"investment":135676.74},{"market":"OMAHA","count":35,"investment":196132.97},{"market":"NASHVILLE","count":34,"investment":78563.97},{"market":"ST. LOUIS","count":34,"investment":78563.97},{"market":"SAN ANTONIO","count":33,"investment":76253.26},{"market":"MINNEAPOLIS - ST. PAUL","count":33,"investment":127923.78},{"market":"PORTLAND, OR","count":32,"investment":73942.56},{"market":"CLEVELAND - AKRON (CANTON)","count":28,"investment":108541.39},{"market":"WASHINGTON, DC (HAGRSTWN)","count":28,"investment":108541.39},{"market":"HARTFORD & NEW HAVEN","count":28,"investment":64699.74},{"market":"PITTSBURGH","count":27,"investment":62389.03},{"market":"SAN DIEGO","count":27,"investment":62389.03},{"market":"TAMPA - ST. PETE (SARASOTA)","count":27,"investment":104664.91},{"market":"RALEIGH - DURHAM (FAYETVLLE)","count":27,"investment":62389.03},{"market":"CHARLOTTE","count":26,"investment":60078.33},{"market":"CINCINNATI","count":25,"investment":57767.62},{"market":"KANSAS CITY","count":24,"investment":55456.92},{"market":"LAS VEGAS","count":24,"investment":93035.48},{"market":"PHOENIX (PRESCOTT)","count":23,"investment":89159.00},{"market":"OKLAHOMA CITY","count":20,"investment":46214.10},{"market":"WEST PALM BEACH - FT. PIERCE","count":20,"investment":46214.10},{"market":"PALM SPRINGS","count":20,"investment":112075.98},{"market":"GRAND RAPIDS - KALMZOO - B. CRK","count":19,"investment":43903.39},{"market":"FRESNO - VISALIA","count":17,"investment":95264.59},{"market":"WICHITA - HUTCHINSON PLUS","count":17,"investment":95264.59},{"market":"NORFOLK - PORTSMTH - NEWPT NWS","count":17,"investment":39281.98},{"market":"BALTIMORE","count":17,"investment":39281.98},{"market":"HARRISBURG - LNCSTR - LEB - YORK","count":16,"investment":36971.28},{"market":"LINCOLN & HSTNGS - KRNY","count":16,"investment":89660.79},{"market":"MADISON","count":16,"investment":89660.79},{"market":"CHAMPAIGN & SPRNGFLD - DECATUR","count":15,"investment":84056.99},{"market":"GREENVLL - SPART - ASHEVLL - AND","count":15,"investment":84056.99},{"market":"JACKSONVILLE","count":15,"investment":34660.57},{"market":"MILWAUKEE","count":15,"investment":34660.57},{"market":"KNOXVILLE","count":14,"investment":78453.19},{"market":"DES MOINES - AMES","count":14,"investment":78453.19},{"market":"SPOKANE","count":13,"investment":72849.39},{"market":"HONOLULU","count":13,"investment":30039.16},{"market":"CEDAR RAPIDS - WTRLO - IWC&DUB","count":12,"investment":67245.59},{"market":"GREENSBORO - H. POINT - W. SALEM","count":12,"investment":27728.46},{"market":"MEMPHIS","count":12,"investment":27728.46},{"market":"PORTLAND - AUBURN","count":12,"investment":67245.59},{"market":"BIRMINGHAM (ANN & TUSC)","count":12,"investment":27728.46},{"market":"DAYTON","count":12,"investment":67245.59},{"market":"COLORADO SPRINGS - PUEBLO","count":12,"investment":67245.59},{"market":"PROVIDENCE - NEW BEDFORD","count":11,"investment":25417.75},{"market":"TRAVERSE CITY - CADILLAC","count":11,"investment":61641.79},{"market":"FT. SMITH - FAY - SPRNGDL - RGRS","count":11,"investment":61641.79},{"market":"BOISE","count":11,"investment":61641.79},{"market":"COLUMBIA - JEFFERSON CITY","count":10,"investment":56037.99},{"market":"TOLEDO","count":10,"investment":56037.99},{"market":"FT. WAYNE","count":10,"investment":56037.99},{"market":"CHARLESTON, SC","count":10,"investment":56037.99},{"market":"PADUCAH - CAPE GIRAR D - HARSBG","count":10,"investment":56037.99},{"market":"LA CROSSE - EAU CLAIRE","count":9,"investment":50434.19},{"market":"ALBUQUERQUE - SANTA FE","count":9,"investment":20796.34},{"market":"SIOUX FALLS (MITCHELL)","count":9,"investment":50434.19},{"market":"CHARLESTON - HUNTINGTON","count":9,"investment":50434.19},{"market":"RICHMOND - PETERSBURG","count":9,"investment":50434.19},{"market":"FLINT - SAGINAW - BAY CITY","count":8,"investment":44830.39},{"market":"ROCHESTER, NY","count":8,"investment":44830.39},{"market":"YAKIMA - PASCO - RCHLND - KNNWCK","count":8,"investment":44830.39},{"market":"BAKERSFIELD","count":8,"investment":44830.39},{"market":"GREEN BAY - APPLETON","count":8,"investment":44830.39},{"market":"BUFFALO","count":8,"investment":18485.64},{"market":"DAVENPORT - R. ISLAND - MOLINE","count":8,"investment":44830.39},{"market":"HUNTSVILLE - DECATUR (FLOR)","count":8,"investment":44830.39},{"market":"TRI - CITIES, TN - VA","count":7,"investment":39226.59},{"market":"IDAHO FALLS - POCATELLO","count":7,"investment":39226.59},{"market":"SOUTH BEND - ELKHART","count":7,"investment":39226.59},{"market":"LITTLE ROCK - PINE BLUFF","count":7,"investment":39226.59},{"market":"ROANOKE - LYNCHBURG","count":7,"investment":39226.59},{"market":"PEORIA - BLOOMINGTON","count":7,"investment":39226.59},{"market":"MINOT - BISMARCK - DICKINSON","count":7,"investment":39226.59},{"market":"LOUISVILLE","count":7,"investment":16174.93},{"market":"EL PASO (LAS CRUCES)","count":6,"investment":33622.80},{"market":"WACO - TEMPLE - BRYAN","count":6,"investment":33622.80},{"market":"FARGO - VALLEY CITY","count":6,"investment":33622.80},{"market":"TERRE HAUTE","count":6,"investment":33622.80},{"market":"YOUNGSTOWN","count":6,"investment":33622.80},{"market":"ANCHORAGE","count":6,"investment":33622.80},{"market":"NEW ORLEANS","count":6,"investment":13864.23},{"market":"JACKSON, MS","count":6,"investment":33622.80},{"market":"LEXINGTON","count":6,"investment":33622.80},{"market":"TUCSON (SIERRA VISTA)","count":5,"investment":28019.00},{"market":"WAUSAU - RHINELANDER","count":5,"investment":28019.00},{"market":"SIOUX CITY","count":5,"investment":28019.00},{"market":"TALLAHASSEE - THOMASVILLE","count":5,"investment":28019.00},{"market":"FT. MYERS - NAPLES","count":5,"investment":11553.52},{"market":"EVANSVILLE","count":5,"investment":28019.00},{"market":"TULSA","count":5,"investment":28019.00},{"market":"RAPID CITY","count":5,"investment":28019.00},{"market":"CHICO - REDDING","count":5,"investment":28019.00},{"market":"BATON ROUGE","count":5,"investment":11553.52},{"market":"ROCHESTR - MASON CITY - AUSTIN","count":5,"investment":28019.00},{"market":"SANTABARBRA - SANMAR - SANLUOB","count":5,"investment":28019.00},{"market":"GREENVILLE - N. BERN - WASHNGTN","count":5,"investment":28019.00},{"market":"BEND, OR","count":5,"investment":28019.00},{"market":"LIMA","count":5,"investment":28019.00},{"market":"LANSING","count":5,"investment":28019.00},{"market":"LUBBOCK","count":4,"investment":22415.20},{"market":"MOBILE - PENSACOLA (FT WALT)","count":4,"investment":22415.20},{"market":"SYRACUSE","count":4,"investment":22415.20},{"market":"PARKERSBURG","count":4,"investment":22415.20},{"market":"HARLINGEN - WSLCO - BRNSVL - MCA","count":4,"investment":22415.20},{"market":"CHATTANOOGA","count":4,"investment":22415.20},{"market":"SPRINGFIELD, MO","count":4,"investment":22415.20},{"market":"JOHNSTOWN - ALTOONA","count":4,"investment":22415.20},{"market":"TOPEKA","count":4,"investment":22415.20},{"market":"LAFAYETTE, LA","count":4,"investment":22415.20},{"market":"MONTGOMERY (SELMA)","count":4,"investment":22415.20},{"market":"FAIRBANKS","count":4,"investment":22415.20},{"market":"BURLINGTON - PLATTSBURGH","count":4,"investment":22415.20},{"market":"AMARILLO","count":4,"investment":22415.20},{"market":"ODESSA - MIDLAND","count":3,"investment":16811.40},{"market":"MONTEREY - SALINAS","count":3,"investment":16811.40},{"market":"WILMINGTON","count":3,"investment":6932.11},{"market":"JACKSON, TN","count":3,"investment":16811.40},{"market":"RENO","count":3,"investment":16811.40},{"market":"WILKES BARRE - SCRANTON","count":3,"investment":16811.40},{"market":"ROCKFORD","count":3,"investment":16811.40},{"market":"COLUMBUS - TUPELO - WEST POINT","count":3,"investment":16811.40},{"market":"CLARKSBURG - WESTON","count":3,"investment":16811.40},{"market":"SAVANNAH","count":3,"investment":16811.40},{"market":"MARQUETTE","count":2,"investment":11207.60},{"market":"UTICA","count":2,"investment":11207.60},{"market":"COLUMBIA, SC","count":2,"investment":11207.60},{"market":"BILOXI - GULFPORT","count":2,"investment":11207.60},{"market":"MYRTLE BEACH - FLORENCE","count":2,"investment":11207.60},{"market":"SAN ANGELO","count":2,"investment":11207.60},{"market":"ALBANY - SCHENECTADY - TROY","count":2,"investment":11207.60},{"market":"BINGHAMTON","count":2,"investment":11207.60},{"market":"EUGENE","count":2,"investment":11207.60},{"market":"BOWLING GREEN","count":2,"investment":11207.60},{"market":"WATERTOWN","count":2,"investment":11207.60},{"market":"ALPENA","count":2,"investment":11207.60},{"market":"WICHITA FALLS & LAWTON","count":2,"investment":11207.60},{"market":"CORPUS CHRISTI","count":2,"investment":11207.60},{"market":"QUINCY - HANNIBAL - KEOKUK","count":2,"investment":11207.60},{"market":"ALBANY, GA","count":2,"investment":11207.60},{"market":"MERIDIAN","count":2,"investment":11207.60},{"market":"SHERMAN - ADA","count":2,"investment":11207.60},{"market":"ELMIRA (CORNING)","count":2,"investment":11207.60},{"market":"SHREVEPORT","count":2,"investment":11207.60},{"market":"TYLER - LONGVIEW (LFKN & NCGD)","count":2,"investment":11207.60},{"market":"JONESBORO","count":2,"investment":11207.60},{"market":"CHARLOTTESVILLE","count":2,"investment":11207.60},{"market":"JOPLIN - PITTSBURG","count":2,"investment":11207.60},{"market":"LAFAYETTE, IN","count":2,"investment":11207.60},{"market":"GAINESVILLE","count":2,"investment":11207.60},{"market":"BILLINGS","count":2,"investment":11207.60},{"market":"MANKATO","count":2,"investment":11207.60},{"market":"SPRINGFIELD - HOLYOKE","count":2,"investment":11207.60},{"market":"MEDFORD - KLAMATH FALLS","count":2,"investment":11207.60},{"market":"BUTTE - BOZEMAN","count":1,"investment":5603.80},{"market":"MISSOULA","count":1,"investment":5603.80},{"market":"DULUTH - SUPERIOR","count":1,"investment":5603.80},{"market":"JUNEAU","count":1,"investment":5603.80},{"market":"BANGOR","count":1,"investment":5603.80},{"market":"CHEYENNE - SCOTTSBLUF","count":1,"investment":5603.80},{"market":"LAKE CHARLES","count":1,"investment":5603.80},{"market":"COLUMBUS, GA","count":1,"investment":5603.80},{"market":"VICTORIA","count":1,"investment":5603.80},{"market":"CASPER - RIVERTON","count":1,"investment":5603.80},{"market":"HATTIESBURG - LAUREL","count":1,"investment":5603.80},{"market":"BEAUMONT - PORT ARTHUR","count":1,"investment":5603.80}];
+
+const PAMA_CITIES_RAW = ["Charlotte, NC","Columbus, OH","Worcester, MA","Denver, CO","Indianapolis, IN","Portland, OR","Orlando, FL","Houston, TX","Lansing, MI","Dallas-Fort Worth","West LA (Santa Monica)","San Francisco","San Jose, CA","Orange County - Irvine","Houston","San Diego","Phoenix","Las Vegas","Philadelphia","Minneapolis","New York","Chicago, IL","Hartford","Washington DC","Charlotte","Cleveland","Atlanta","Orlando","Columbus OH","Pittsburgh","Tampa","Detroit","Miami","Nashville","Indianapolis, IN","Seattle, WA","St. Louis","Kansas City","Riverside, CA","San Diego","Sacramento","Salt Lake City","Austin","Oklahoma City","Omaha","Milwaukee","Chicago","Baltimore","Buffalo","Virginia Beach","Des Moines","Knoxville, TN","Birmingham, AL","Lansing, MI","Dallas, TX","Tampa, FL","Pensacola, FL","Cincinnati, OH","Topeka, KS","Iowa City, IA","Gaylord, MI","Columbia, SC","Denver, CO","Los Angeles, CA","Anaheim, CA","Irvine, CA","Thousand Oaks, CA","Virginia Beach, VA","Atlanta, GA","Phoenix, AZ","Clearwater, FL","Las Vegas, NV","Costa Mesa, CA","Lafayette, IN","Miami, FL","Richmond, VA","Delray Beach, FL","Guntersville, AL","Baltimore, MD","Berlin, CT","Fayetteville, AR","Cleveland, OH","Anchorage, AK","Detroit, MI","Roanoke, VA","Nashville, TN","Bowling Green, KY","Louisville, KY","Fort Myers, FL","Bloomfield Hills, MI","West Palm Beach, FL","Providence, RI","McLean, VA","Centerville, OH","Mobile, AL","Chattanooga, TN","Wyomissing, PA","Honolulu, HI","Green Bay, WI","Grand Rapids, MI","Overland Park, KS","Birmingham, AL","Champaign, IL","Saint Louis, MO","Jackson, MS","Hilton Head, SC","Harrisburg, PA","Bridgewater, NJ","Philadelphia, PA","Austin, TX","Santa Barbara, CA","New York City, NY","Madison, IN","Fort Lauderdale, FL","Columbus, OH","Miami, FL","Charlotte, NC","Indianapolis, IN"];
+
+// ─── GEOCODES for Media Markets ─────────────────────────────────────────────
+const MARKET_COORDS = {
+  "NEW YORK": [40.7128, -74.006],
+  "LOS ANGELES": [34.0522, -118.2437],
+  "CHICAGO": [41.8781, -87.6298],
+  "HOUSTON": [29.7604, -95.3698],
+  "DALLAS - FT. WORTH": [32.7767, -96.797],
+  "SAN FRANCISCO - OAK - SAN JOSE": [37.7749, -122.4194],
+  "SEATTLE - TACOMA": [47.6062, -122.3321],
+  "BOSTON (MANCHESTER)": [42.3601, -71.0589],
+  "PHILADELPHIA": [39.9526, -75.1652],
+  "ATLANTA": [33.749, -84.388],
+  "MIAMI - FT. LAUDERDALE": [25.7617, -80.1918],
+  "SALT LAKE CITY": [40.7608, -111.891],
+  "AUSTIN": [30.2672, -97.7431],
+  "COLUMBUS, OH": [39.9612, -82.9988],
+  "DENVER": [39.7392, -104.9903],
+  "INDIANAPOLIS": [39.7684, -86.1581],
+  "ORLANDO - DAYTONA BCH - MELBRN": [28.5383, -81.3792],
+  "SACRAMNTO - STKTN - MODESTO": [38.5816, -121.4944],
+  "DETROIT": [42.3314, -83.0458],
+  "OMAHA": [41.2565, -95.9345],
+  "NASHVILLE": [36.1627, -86.7816],
+  "ST. LOUIS": [38.627, -90.1994],
+  "SAN ANTONIO": [29.4241, -98.4936],
+  "MINNEAPOLIS - ST. PAUL": [44.9778, -93.265],
+  "PORTLAND, OR": [45.5051, -122.675],
+  "CLEVELAND - AKRON (CANTON)": [41.4993, -81.6944],
+  "WASHINGTON, DC (HAGRSTWN)": [38.9072, -77.0369],
+  "HARTFORD & NEW HAVEN": [41.7658, -72.6851],
+  "PITTSBURGH": [40.4406, -79.9959],
+  "SAN DIEGO": [32.7157, -117.1611],
+  "TAMPA - ST. PETE (SARASOTA)": [27.9506, -82.4572],
+  "RALEIGH - DURHAM (FAYETVLLE)": [35.7796, -78.6382],
+  "CHARLOTTE": [35.2271, -80.8431],
+  "CINCINNATI": [39.1031, -84.512],
+  "KANSAS CITY": [39.0997, -94.5786],
+  "LAS VEGAS": [36.1699, -115.1398],
+  "PHOENIX (PRESCOTT)": [33.4484, -112.074],
+  "OKLAHOMA CITY": [35.4676, -97.5164],
+  "WEST PALM BEACH - FT. PIERCE": [26.7153, -80.0534],
+  "PALM SPRINGS": [33.8303, -116.5453],
+  "GRAND RAPIDS - KALMZOO - B. CRK": [42.9634, -85.6681],
+  "FRESNO - VISALIA": [36.7378, -119.7871],
+  "WICHITA - HUTCHINSON PLUS": [37.6872, -97.3301],
+  "NORFOLK - PORTSMTH - NEWPT NWS": [36.8468, -76.2852],
+  "BALTIMORE": [39.2904, -76.6122],
+  "HARRISBURG - LNCSTR - LEB - YORK": [40.2732, -76.8867],
+  "LINCOLN & HSTNGS - KRNY": [40.8136, -96.7026],
+  "MADISON": [43.0731, -89.4012],
+  "CHAMPAIGN & SPRNGFLD - DECATUR": [40.1164, -88.2434],
+  "GREENVLL - SPART - ASHEVLL - AND": [34.8526, -82.394],
+  "JACKSONVILLE": [30.3322, -81.6557],
+  "MILWAUKEE": [43.0389, -87.9065],
+  "KNOXVILLE": [35.9606, -83.9207],
+  "DES MOINES - AMES": [41.5868, -93.625],
+  "SPOKANE": [47.6588, -117.426],
+  "HONOLULU": [21.3069, -157.8583],
+  "CEDAR RAPIDS - WTRLO - IWC&DUB": [42.0083, -91.6441],
+  "GREENSBORO - H. POINT - W. SALEM": [36.0726, -79.792],
+  "MEMPHIS": [35.1495, -90.0490],
+  "PORTLAND - AUBURN": [43.6591, -70.2568],
+  "BIRMINGHAM (ANN & TUSC)": [33.5186, -86.8104],
+  "DAYTON": [39.7589, -84.1916],
+  "COLORADO SPRINGS - PUEBLO": [38.8339, -104.8214],
+  "PROVIDENCE - NEW BEDFORD": [41.824, -71.4128],
+  "TRAVERSE CITY - CADILLAC": [44.7631, -85.6206],
+  "FT. SMITH - FAY - SPRNGDL - RGRS": [36.0626, -94.1574],
+  "BOISE": [43.615, -116.2023],
+  "COLUMBIA - JEFFERSON CITY": [38.9517, -92.3341],
+  "TOLEDO": [41.6528, -83.5379],
+  "FT. WAYNE": [41.0793, -85.1394],
+  "CHARLESTON, SC": [32.7765, -79.9311],
+  "PADUCAH - CAPE GIRAR D - HARSBG": [37.0833, -88.6001],
+  "LA CROSSE - EAU CLAIRE": [44.7872, -91.5016],
+  "ALBUQUERQUE - SANTA FE": [35.0844, -106.6504],
+  "SIOUX FALLS (MITCHELL)": [43.5446, -96.7311],
+  "CHARLESTON - HUNTINGTON": [38.3498, -81.6326],
+  "RICHMOND - PETERSBURG": [37.5407, -77.436],
+  "FLINT - SAGINAW - BAY CITY": [43.0125, -83.6875],
+  "ROCHESTER, NY": [43.1566, -77.6088],
+  "YAKIMA - PASCO - RCHLND - KNNWCK": [46.6021, -120.5059],
+  "BAKERSFIELD": [35.3733, -119.0187],
+  "GREEN BAY - APPLETON": [44.5133, -88.0133],
+  "BUFFALO": [42.8864, -78.8784],
+  "DAVENPORT - R. ISLAND - MOLINE": [41.5236, -90.5776],
+  "HUNTSVILLE - DECATUR (FLOR)": [34.7304, -86.5861],
+  "TRI - CITIES, TN - VA": [36.5484, -82.5618],
+  "IDAHO FALLS - POCATELLO": [43.4917, -112.0335],
+  "SOUTH BEND - ELKHART": [41.6764, -86.2520],
+  "LITTLE ROCK - PINE BLUFF": [34.7465, -92.2896],
+  "ROANOKE - LYNCHBURG": [37.2710, -79.9414],
+  "PEORIA - BLOOMINGTON": [40.6936, -89.5890],
+  "MINOT - BISMARCK - DICKINSON": [46.8772, -100.7837],
+  "LOUISVILLE": [38.2527, -85.7585],
+  "EL PASO (LAS CRUCES)": [31.7619, -106.485],
+  "WACO - TEMPLE - BRYAN": [31.5493, -97.1467],
+  "FARGO - VALLEY CITY": [46.8772, -96.7898],
+  "TERRE HAUTE": [39.4667, -87.4139],
+  "YOUNGSTOWN": [41.0998, -80.6495],
+  "ANCHORAGE": [61.2181, -149.9003],
+  "NEW ORLEANS": [29.9511, -90.0715],
+  "JACKSON, MS": [32.2988, -90.1848],
+  "LEXINGTON": [38.0406, -84.5037],
+  "TUCSON (SIERRA VISTA)": [32.2226, -110.9747],
+  "WAUSAU - RHINELANDER": [44.9591, -89.6301],
+  "SIOUX CITY": [42.4999, -96.4003],
+  "TALLAHASSEE - THOMASVILLE": [30.4518, -84.2807],
+  "FT. MYERS - NAPLES": [26.6406, -81.8723],
+  "EVANSVILLE": [37.9716, -87.5711],
+  "TULSA": [36.154, -95.9928],
+  "RAPID CITY": [44.0805, -103.2310],
+  "CHICO - REDDING": [40.5865, -122.3917],
+  "BATON ROUGE": [30.4515, -91.1871],
+  "ROCHESTR - MASON CITY - AUSTIN": [43.8041, -92.4632],
+  "SANTABARBRA - SANMAR - SANLUOB": [34.4208, -119.6982],
+  "GREENVILLE - N. BERN - WASHNGTN": [35.6127, -77.3664],
+  "BEND, OR": [44.0582, -121.3153],
+  "LIMA": [40.7426, -84.1052],
+  "LANSING": [42.7325, -84.5555],
+  "LUBBOCK": [33.5779, -101.8552],
+  "MOBILE - PENSACOLA (FT WALT)": [30.6954, -88.0399],
+  "SYRACUSE": [43.0481, -76.1474],
+  "PARKERSBURG": [39.2667, -81.5615],
+  "HARLINGEN - WSLCO - BRNSVL - MCA": [26.1906, -97.6961],
+  "CHATTANOOGA": [35.0456, -85.3097],
+  "SPRINGFIELD, MO": [37.2153, -93.2982],
+  "JOHNSTOWN - ALTOONA": [40.3267, -78.9219],
+  "TOPEKA": [39.0558, -95.6894],
+  "LAFAYETTE, LA": [30.2241, -92.0198],
+  "MONTGOMERY (SELMA)": [32.3668, -86.3],
+  "FAIRBANKS": [64.2008, -149.4937],
+  "BURLINGTON - PLATTSBURGH": [44.4759, -73.2121],
+  "AMARILLO": [35.2220, -101.8313],
+  "ODESSA - MIDLAND": [31.8457, -102.3676],
+  "MONTEREY - SALINAS": [36.6002, -121.8947],
+  "WILMINGTON": [34.2257, -77.9447],
+  "JACKSON, TN": [35.6145, -88.8139],
+  "RENO": [39.5296, -119.8138],
+  "WILKES BARRE - SCRANTON": [41.2459, -75.8813],
+  "ROCKFORD": [42.2711, -89.0940],
+  "COLUMBUS - TUPELO - WEST POINT": [33.4957, -88.4273],
+  "CLARKSBURG - WESTON": [39.2806, -80.3445],
+  "SAVANNAH": [32.0809, -81.0912],
+  "MARQUETTE": [46.5436, -87.3954],
+  "UTICA": [43.1009, -75.2327],
+  "COLUMBIA, SC": [34.0007, -81.0348],
+  "BILOXI - GULFPORT": [30.3960, -89.0928],
+  "MYRTLE BEACH - FLORENCE": [33.6890, -78.8867],
+  "SAN ANGELO": [31.4638, -100.4370],
+  "ALBANY - SCHENECTADY - TROY": [42.6526, -73.7562],
+  "BINGHAMTON": [42.0987, -75.9180],
+  "EUGENE": [44.0521, -123.0868],
+  "BOWLING GREEN": [36.9685, -86.4808],
+  "WATERTOWN": [43.9748, -75.9108],
+  "ALPENA": [45.0617, -83.4327],
+  "WICHITA FALLS & LAWTON": [34.6037, -98.3959],
+  "CORPUS CHRISTI": [27.8006, -97.3964],
+  "QUINCY - HANNIBAL - KEOKUK": [39.9356, -91.4099],
+  "ALBANY, GA": [31.5785, -84.1557],
+  "MERIDIAN": [32.3643, -88.7037],
+  "SHERMAN - ADA": [33.6357, -96.6089],
+  "ELMIRA (CORNING)": [42.0898, -76.8077],
+  "SHREVEPORT": [32.5252, -93.7502],
+  "TYLER - LONGVIEW (LFKN & NCGD)": [32.3513, -94.9774],
+  "JONESBORO": [35.8423, -90.7043],
+  "CHARLOTTESVILLE": [38.0293, -78.4767],
+  "JOPLIN - PITTSBURG": [37.0842, -94.5133],
+  "LAFAYETTE, IN": [40.4167, -86.8753],
+  "GAINESVILLE": [29.6516, -82.3248],
+  "BILLINGS": [45.7833, -108.5007],
+  "MANKATO": [44.1636, -93.9994],
+  "SPRINGFIELD - HOLYOKE": [42.1015, -72.5898],
+  "MEDFORD - KLAMATH FALLS": [42.3265, -122.8756],
+  "BUTTE - BOZEMAN": [45.9787, -112.5318],
+  "MISSOULA": [46.8721, -113.9940],
+  "DULUTH - SUPERIOR": [46.7867, -92.1005],
+  "JUNEAU": [58.3005, -134.4197],
+  "BANGOR": [44.8012, -68.7778],
+  "CHEYENNE - SCOTTSBLUF": [41.1400, -104.8197],
+  "LAKE CHARLES": [30.2266, -93.2174],
+  "COLUMBUS, GA": [32.4610, -84.9877],
+  "VICTORIA": [28.8053, -97.0036],
+  "CASPER - RIVERTON": [42.8501, -106.3252],
+  "HATTIESBURG - LAUREL": [31.3271, -89.2903],
+  "BEAUMONT - PORT ARTHUR": [30.0802, -94.1266]
+};
+
+// ─── PA-MA GEOCODES ──────────────────────────────────────────────────────────
+const PAMA_COORDS = {
+  "Charlotte, NC": [35.2271, -80.8431],
+  "Columbus, OH": [39.9612, -82.9988],
+  "Worcester, MA": [42.2626, -71.8023],
+  "Denver, CO": [39.7392, -104.9903],
+  "Indianapolis, IN": [39.7684, -86.1581],
+  "Portland, OR": [45.5051, -122.675],
+  "Orlando, FL": [28.5383, -81.3792],
+  "Houston, TX": [29.7604, -95.3698],
+  "Lansing, MI": [42.7325, -84.5555],
+  "Dallas-Fort Worth": [32.7767, -96.797],
+  "West LA (Santa Monica)": [34.0195, -118.4912],
+  "San Francisco": [37.7749, -122.4194],
+  "San Jose, CA": [37.3382, -121.8863],
+  "Orange County - Irvine": [33.6846, -117.8265],
+  "Houston": [29.7604, -95.3698],
+  "San Diego": [32.7157, -117.1611],
+  "Phoenix": [33.4484, -112.074],
+  "Las Vegas": [36.1699, -115.1398],
+  "Philadelphia": [39.9526, -75.1652],
+  "Minneapolis": [44.9778, -93.265],
+  "New York": [40.7128, -74.006],
+  "Chicago, IL": [41.8781, -87.6298],
+  "Hartford": [41.7658, -72.6851],
+  "Washington DC": [38.9072, -77.0369],
+  "Charlotte": [35.2271, -80.8431],
+  "Cleveland": [41.4993, -81.6944],
+  "Atlanta": [33.749, -84.388],
+  "Pittsburgh": [40.4406, -79.9959],
+  "Tampa": [27.9506, -82.4572],
+  "Detroit": [42.3314, -83.0458],
+  "Miami": [25.7617, -80.1918],
+  "Nashville": [36.1627, -86.7816],
+  "Seattle, WA": [47.6062, -122.3321],
+  "St. Louis": [38.627, -90.1994],
+  "Kansas City": [39.0997, -94.5786],
+  "Riverside, CA": [33.9533, -117.3961],
+  "Sacramento": [38.5816, -121.4944],
+  "Salt Lake City": [40.7608, -111.891],
+  "Austin": [30.2672, -97.7431],
+  "Oklahoma City": [35.4676, -97.5164],
+  "Omaha": [41.2565, -95.9345],
+  "Milwaukee": [43.0389, -87.9065],
+  "Chicago": [41.8781, -87.6298],
+  "Baltimore": [39.2904, -76.6122],
+  "Buffalo": [42.8864, -78.8784],
+  "Virginia Beach": [36.8529, -75.978],
+  "Des Moines": [41.5868, -93.625],
+  "Knoxville, TN": [35.9606, -83.9207],
+  "Birmingham, AL": [33.5186, -86.8104],
+  "Dallas, TX": [32.7767, -96.797],
+  "Tampa, FL": [27.9506, -82.4572],
+  "Pensacola, FL": [30.4213, -87.2169],
+  "Cincinnati, OH": [39.1031, -84.512],
+  "Topeka, KS": [39.0558, -95.6894],
+  "Iowa City, IA": [41.6611, -91.5302],
+  "Gaylord, MI": [45.0275, -84.6741],
+  "Columbia, SC": [34.0007, -81.0348],
+  "Los Angeles, CA": [34.0522, -118.2437],
+  "Anaheim, CA": [33.8366, -117.9143],
+  "Irvine, CA": [33.6846, -117.8265],
+  "Thousand Oaks, CA": [34.1706, -118.8376],
+  "Virginia Beach, VA": [36.8529, -75.978],
+  "Clearwater, FL": [27.9659, -82.8001],
+  "Las Vegas, NV": [36.1699, -115.1398],
+  "Costa Mesa, CA": [33.6411, -117.9187],
+  "Lafayette, IN": [40.4167, -86.8753],
+  "Miami, FL": [25.7617, -80.1918],
+  "Richmond, VA": [37.5407, -77.436],
+  "Delray Beach, FL": [26.4615, -80.0728],
+  "Guntersville, AL": [34.3579, -86.2944],
+  "Berlin, CT": [41.6215, -72.7454],
+  "Fayetteville, AR": [36.0626, -94.1574],
+  "Cleveland, OH": [41.4993, -81.6944],
+  "Anchorage, AK": [61.2181, -149.9003],
+  "Detroit, MI": [42.3314, -83.0458],
+  "Roanoke, VA": [37.271, -79.9414],
+  "Bowling Green, KY": [36.9685, -86.4808],
+  "Louisville, KY": [38.2527, -85.7585],
+  "Fort Myers, FL": [26.6406, -81.8723],
+  "Bloomfield Hills, MI": [42.5837, -83.2455],
+  "West Palm Beach, FL": [26.7153, -80.0534],
+  "Providence, RI": [41.824, -71.4128],
+  "McLean, VA": [38.9339, -77.1773],
+  "Centerville, OH": [39.6334, -84.1594],
+  "Mobile, AL": [30.6954, -88.0399],
+  "Chattanooga, TN": [35.0456, -85.3097],
+  "Wyomissing, PA": [40.3354, -75.9660],
+  "Honolulu, HI": [21.3069, -157.8583],
+  "Green Bay, WI": [44.5133, -88.0133],
+  "Grand Rapids, MI": [42.9634, -85.6681],
+  "Overland Park, KS": [38.9822, -94.6708],
+  "Champaign, IL": [40.1164, -88.2434],
+  "Saint Louis, MO": [38.627, -90.1994],
+  "Jackson, MS": [32.2988, -90.1848],
+  "Hilton Head, SC": [32.216, -80.7526],
+  "Harrisburg, PA": [40.2732, -76.8867],
+  "Bridgewater, NJ": [40.5938, -74.6046],
+  "Philadelphia, PA": [39.9526, -75.1652],
+  "Austin, TX": [30.2672, -97.7431],
+  "Santa Barbara, CA": [34.4208, -119.6982],
+  "New York City, NY": [40.7128, -74.006],
+  "Madison, IN": [38.736, -85.3799],
+  "Fort Lauderdale, FL": [26.1224, -80.1373],
+  "Columbus, OH": [39.9612, -82.9988],
+  "Indianapolis": [39.7684, -86.1581]
+};
+
+// ─── COLOR SCALE ─────────────────────────────────────────────────────────────
+function investmentToColor(inv, minInv, maxInv) {
+  const t = Math.pow((inv - minInv) / (maxInv - minInv), 0.4);
+  const colors = [
+    [20, 80, 150],   // deep blue (low)
+    [0, 180, 200],   // cyan
+    [0, 220, 140],   // teal-green
+    [240, 200, 0],   // yellow
+    [255, 120, 0],   // orange
+    [220, 30, 60],   // red (high)
+  ];
+  const idx = t * (colors.length - 1);
+  const lo = Math.floor(idx), hi = Math.min(Math.ceil(idx), colors.length - 1);
+  const f = idx - lo;
+  const r = Math.round(colors[lo][0] + f * (colors[hi][0] - colors[lo][0]));
+  const g = Math.round(colors[lo][1] + f * (colors[hi][1] - colors[lo][1]));
+  const b = Math.round(colors[lo][2] + f * (colors[hi][2] - colors[lo][2]));
+  return [r, g, b];
+}
+
+// ─── MAP INIT ────────────────────────────────────────────────────────────────
+const map = L.map('map', {
+  center: [38.5, -96],
+  zoom: 4,
+  zoomControl: true,
+  attributionControl: true
+});
+
+// Dark tile layer
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  attribution: '© OpenStreetMap © CARTO',
+  maxZoom: 18
+}).addTo(map);
+
+// ─── RENDER MEDIA CIRCLES ────────────────────────────────────────────────────
+const investments = MEDIA_RAW.map(d => d.investment);
+const minInv = Math.min(...investments);
+const maxInv = Math.max(...investments);
+const counts = MEDIA_RAW.map(d => d.count);
+const maxCount = Math.max(...counts);
+
+const heatLayers = [];
+
+MEDIA_RAW.forEach(d => {
+  const coords = MARKET_COORDS[d.market];
+  if (!coords) return;
+
+  const [r, g, b] = investmentToColor(d.investment, minInv, maxInv);
+  const color = `rgb(${r},${g},${b})`;
+  const radius = (15 + (d.count / maxCount) * 60) * 0.5;
+
+  const circle = L.circleMarker(coords, {
+    radius: radius,
+    fillColor: color,
+    fillOpacity: 0.72,
+    color: `rgba(${r},${g},${b},0.9)`,
+    weight: 1.5
+  });
+
+  circle.bindPopup(`
+    <div class="popup-market">${d.market}</div>
+    <div class="popup-row"><span>Investment</span><span>$${d.investment.toLocaleString('en-US', {maximumFractionDigits:0})}</span></div>
+    <div class="popup-row"><span>Locations</span><span>${d.count}</span></div>
+  `, { maxWidth: 250 });
+
+  circle.addTo(map);
+  heatLayers.push(circle);
+});
+
+// ─── RENDER PA-MA PINS ───────────────────────────────────────────────────────
+const pinSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32" width="20" height="26">
+  <path d="M12 0C7.58 0 4 3.58 4 8c0 5.5 8 16 8 16s8-10.5 8-16c0-4.42-3.58-8-8-8z" fill="#ff6b35" stroke="#fff" stroke-width="1.5"/>
+  <circle cx="12" cy="8" r="3" fill="#fff"/>
+</svg>`;
+
+const pinIcon = L.divIcon({
+  html: pinSVG,
+  className: '',
+  iconSize: [20, 26],
+  iconAnchor: [10, 26],
+  popupAnchor: [0, -28]
+});
+
+const pinLayers = [];
+const addedPins = new Set();
+
+PAMA_CITIES_RAW.forEach(city => {
+  // deduplicate by normalizing city name
+  const key = city.toLowerCase().replace(/\s+/g,'');
+  if (addedPins.has(key)) return;
+
+  // look up coords
+  let coords = PAMA_COORDS[city];
+  if (!coords) {
+    // try fuzzy match
+    const cityName = city.split(',')[0].trim();
+    for (const [k, v] of Object.entries(PAMA_COORDS)) {
+      if (k.toLowerCase().startsWith(cityName.toLowerCase())) {
+        coords = v;
+        break;
+      }
+    }
+  }
+  if (!coords) return;
+
+  addedPins.add(key);
+  const marker = L.marker(coords, { icon: pinIcon });
+  marker.bindPopup(`<div class="popup-market" style="color:#ff6b35;">PA-MA City</div><div style="font-size:13px;color:#e2e8f0;margin-top:4px;">${city}</div>`, { maxWidth: 200 });
+  marker.addTo(map);
+  pinLayers.push(marker);
+});
+
+// ─── STATS ───────────────────────────────────────────────────────────────────
+const totalInv = investments.reduce((a, b) => a + b, 0);
+const totalLocs = MEDIA_RAW.reduce((a, d) => a + d.count, 0);
+document.getElementById('total-inv').textContent = '$' + (totalInv / 1e6).toFixed(1) + 'M';
+document.getElementById('total-mkts').textContent = MEDIA_RAW.length;
+document.getElementById('total-locs').textContent = totalLocs.toLocaleString();
+document.getElementById('total-pins').textContent = pinLayers.length;
+
+// ─── LEGEND ──────────────────────────────────────────────────────────────────
+const legendScale = document.getElementById('legend-scale');
+const tiers = [
+  { label: '$1M+', t: 1.0, size: 18 },
+  { label: '$250K+', t: 0.75, size: 14 },
+  { label: '$100K+', t: 0.5, size: 11 },
+  { label: '$25K+', t: 0.25, size: 8 },
+  { label: 'Under $25K', t: 0.05, size: 6 }
+];
+
+tiers.forEach(tier => {
+  const inv = minInv + tier.t * (maxInv - minInv);
+  const [r, g, b] = investmentToColor(inv, minInv, maxInv);
+  const row = document.createElement('div');
+  row.className = 'legend-row';
+  row.innerHTML = `
+    <div class="legend-circle" style="width:${tier.size}px;height:${tier.size}px;background:rgb(${r},${g},${b});"></div>
+    <span>${tier.label}</span>
+  `;
+  legendScale.appendChild(row);
+});
+
+// Size note
+const sizeNote = document.createElement('div');
+sizeNote.style.cssText = 'font-size:11px;color:#64748b;margin-top:8px;';
+sizeNote.textContent = 'Circle size = # locations';
+legendScale.appendChild(sizeNote);
+
+// ─── TOGGLE FUNCTIONS ────────────────────────────────────────────────────────
+let heatVisible = true;
+let pinsVisible = true;
+
+function toggleHeat() {
+  heatVisible = !heatVisible;
+  heatLayers.forEach(l => heatVisible ? l.addTo(map) : map.removeLayer(l));
+  document.getElementById('btn-heat').classList.toggle('active', heatVisible);
+}
+
+function togglePins() {
+  pinsVisible = !pinsVisible;
+  pinLayers.forEach(l => pinsVisible ? l.addTo(map) : map.removeLayer(l));
+  document.getElementById('btn-pins').classList.toggle('active', pinsVisible);
+}
+</script>
+</body>
+</html>
